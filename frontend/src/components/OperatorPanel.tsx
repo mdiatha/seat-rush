@@ -13,7 +13,6 @@ export function OperatorPanel({ eventId, onEventChange }: Props) {
   const [seatsPerRow, setSeatsPerRow] = useState(12)
   const [admitPerTick, setAdmitPerTick] = useState(2)
   const [maxActive, setMaxActive] = useState(5)
-  const [loadId, setLoadId] = useState('')
   const [message, setMessage] = useState('')
 
   async function create() {
@@ -43,10 +42,6 @@ export function OperatorPanel({ eventId, onEventChange }: Props) {
         <label>Rows <input type="number" min={1} max={30} value={rows} onChange={(e) => setRows(+e.target.value)} /></label>
         <label>Seats per row <input type="number" min={1} max={30} value={seatsPerRow} onChange={(e) => setSeatsPerRow(+e.target.value)} /></label>
         <button onClick={create}>Create event</button>
-      </div>
-      <div className="field-row">
-        <label>Open event # <input value={loadId} onChange={(e) => setLoadId(e.target.value)} placeholder="id" /></label>
-        <button className="secondary" disabled={!/^\d+$/.test(loadId)} onClick={() => onEventChange(Number(loadId))}>Open</button>
       </div>
       {eventId !== null && (
         <>

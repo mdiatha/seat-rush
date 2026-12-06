@@ -5,13 +5,8 @@ import { BuyerPanel } from './components/BuyerPanel'
 import { OperatorPanel } from './components/OperatorPanel'
 import { SeatMap } from './components/SeatMap'
 
-function eventFromUrl(): number | null {
-  const value = new URLSearchParams(window.location.search).get('event')
-  return value && /^\d+$/.test(value) ? Number(value) : null
-}
-
 export default function App() {
-  const [eventId, setEventId] = useState<number | null>(eventFromUrl)
+  const [eventId, setEventId] = useState<number | null>(null)
   const [selectedSeat, setSelectedSeat] = useState<Seat | null>(null)
   const [mySeatId, setMySeatId] = useState<number | null>(null)
 
@@ -19,15 +14,13 @@ export default function App() {
     setEventId(id)
     setSelectedSeat(null)
     setMySeatId(null)
-    // Keep the event in the URL so a second tab can open the same sale.
-    window.history.replaceState(null, '', `?event=${id}`)
   }, [])
 
   return (
     <div className="app">
       <header>
         <h1>Seat Rush</h1>
-        <p>Flash-sale ticketing. Open this page in two tabs and race yourself for the same seat.</p>
+        <p>Flash-sale ticketing.</p>
       </header>
       <main>
         <div className="column">
