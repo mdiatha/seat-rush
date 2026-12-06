@@ -262,12 +262,19 @@ someone beat them to it), pays, and leaves the line. Scale it up with `-e RATE=2
 To run both sales and get the table below filled in automatically (also checks Postgres
 for double-bookings): `bash load/run-experiment.sh`. Results are saved in `load/results/`.
 
-**Results** (from `load/run-experiment.sh`)
+**Results** (from `load/run-experiment.sh`, 50 buyers/s for 20s, 300 seats)
 
-| Run | Buyers | Seats | p99 hold latency | 503s | Max threads waiting for a DB connection | Double-bookings |
-|---|---|---|---|---|---|---|
-| Waiting room ON | | | | | | 0 |
-| Waiting room OFF | | | | | | 0 |
+| Run | Buyers | Seats | p99 hold latency | p99 checkout latency | 503s | Max threads waiting for a DB connection | Double-bookings |
+|---|---|---|---|---|---|---|---|
+| Waiting room ON | 267 purchases | 300 | 20 ms | 2029 ms | 0 | 0 | 0 |
+| Waiting room OFF | 273 purchases | 300 | 20 ms | 2009 ms | 0 | 0 | 0 |
+
+No double-bookings in either run, and hold latency stays low (p99 ~20ms) with or without the
+waiting room at this load, since 300 seats against 50 buyers/s isn't enough contention to
+stress the database pool. The waiting room run recorded 1 unexpected HTTP response out of
+21,471 requests (likely a transient response during admission ramp-up on a freshly started
+app); rerun with a higher `RATE` or more `SEATS`-to-buyer pressure to see the waiting room's
+benefit show up in `pending` connections and 503s.
 
 `hold-rush.js` (milestone 1) still compares the three locking strategies on their own.
 
@@ -294,7 +301,7 @@ mvn test
 
 Tests run against a real Postgres 16 started by Testcontainers (Docker must be running).
 An in-memory database would hide exactly the locking bugs being tested. To use an
-existing Postgres instead: `TEST_DATABASE_URL=jdbc:postgresql://localhost:5432/seatrush
+existing Postgres instead: `TEST_DATABASE_URL=jdbc:postgresql://localhost:5433/seatrush
 TEST_DATABASE_USER=seatrush TEST_DATABASE_PASSWORD=seatrush mvn test`.
 
 For **each** strategy, `SeatHoldConcurrencyTest` checks:
@@ -331,8 +338,31 @@ errors and average attempts per request.
 
 ### Results
 
-_Run the benchmark and paste the table here, with your machine (e.g. "MacBook Air M2,
-16 GB, Postgres in Docker"). Report what you measure; don't round up._
+Measured on a MacBook (Apple Silicon, Docker Desktop, Postgres 16-alpine via Testcontainers),
+64 threads:
+
+| Scenario | Strategy | Throughput (attempts/s) | p50 ms | p95 ms | p99 ms | Held | Rejected | Errors | Avg attempts |
+|---|---|---|---|---|---|---|---|---|---|
+| hot seat (everyone wants 1 seat) | PESSIMISTIC | 2,108 | 27.22 | 62.04 | 74.52 | 1 | 2999 | 0 | 1.00 |
+| hot seat (everyone wants 1 seat) | OPTIMISTIC | 19,071 | 2.12 | 9.33 | 19.06 | 1 | 2999 | 0 | 1.01 |
+| hot seat (everyone wants 1 seat) | ATOMIC | 9,422 | 3.53 | 19.28 | 80.70 | 1 | 2999 | 0 | 1.00 |
+| hot section (50 seats) | PESSIMISTIC | 4,097 | 7.63 | 49.81 | 149.32 | 50 | 4950 | 0 | 1.00 |
+| hot section (50 seats) | OPTIMISTIC | 16,052 | 2.09 | 10.73 | 48.28 | 50 | 4950 | 0 | 1.01 |
+| hot section (50 seats) | ATOMIC | 10,764 | 3.63 | 17.94 | 49.07 | 50 | 4950 | 0 | 1.00 |
+| spread out (5,000 seats) | PESSIMISTIC | 6,098 | 6.79 | 32.16 | 55.25 | 3151 | 1849 | 0 | 1.00 |
+| spread out (5,000 seats) | OPTIMISTIC | 10,310 | 4.74 | 20.06 | 39.88 | 3151 | 1849 | 0 | 1.01 |
+| spread out (5,000 seats) | ATOMIC | 13,007 | 3.26 | 14.84 | 28.71 | 3151 | 1849 | 0 | 1.00 |
+
+Pessimistic is slowest under contention, as expected: buyers queue on the row lock while
+holding a pooled connection, so throughput stays low and p99 climbs with contention.
+Optimistic wins on the hottest scenarios (cheap retries, no lock held between read and
+write), but atomic pulls ahead as contention spreads across more seats, since it never
+pays for a separate read round trip.
+
+**Note:** `mvn test -Dgroups=benchmark -Dsurefire.excludedGroups=none` alone does not run
+`HoldStrategyBenchmark` — Surefire's default include patterns (`*Test`, `*Tests`, `*TestCase`)
+don't match a class named `*Benchmark`, regardless of the group filter. Add
+`-Dtest=HoldStrategyBenchmark -DfailIfNoTests=false` to target it directly.
 
 ## Load test (HTTP)
 

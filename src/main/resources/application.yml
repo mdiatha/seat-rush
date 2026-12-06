@@ -2,7 +2,7 @@ spring:
   application:
     name: seat-rush
   datasource:
-    url: ${DATABASE_URL:jdbc:postgresql://localhost:5432/seatrush}
+    url: ${DATABASE_URL:jdbc:postgresql://localhost:5433/seatrush}
     username: ${DATABASE_USER:seatrush}
     password: ${DATABASE_PASSWORD:seatrush}
     hikari:

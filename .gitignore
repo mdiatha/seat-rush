@@ -15,7 +15,7 @@ target/
 
 # Test and load-test output
 build-log.txt
-load/results/*.json
+load/results/
 
 # Files VS Code's Java upgrade assistant generates
 .github/modernize/

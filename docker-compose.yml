@@ -3,7 +3,7 @@
 #
 #   docker compose up -d
 #
-# Postgres    localhost:5432  (seatrush / seatrush)
+# Postgres    localhost:5433  (seatrush / seatrush)
 # Redis       localhost:6379  (used from milestone 4: cache + waiting room)
 # RabbitMQ    localhost:5672, admin UI http://localhost:15672 (guest / guest) (milestone 3)
 # Prometheus  http://localhost:9090
@@ -20,7 +20,7 @@ services:
     # More connections than the default 100, so load tests hit your pool limits, not Postgres's.
     command: ["postgres", "-c", "max_connections=300"]
     ports:
-      - "5432:5432"
+      - "5433:5432"
     volumes:
       - postgres_data:/var/lib/postgresql/data
     healthcheck:
