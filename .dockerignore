@@ -1,0 +1,8 @@
+target/
+frontend/node_modules/
+frontend/dist/
+.git/
+.github/
+load/results/
+build-log.txt
+*.log

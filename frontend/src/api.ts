@@ -58,8 +58,12 @@ export type Response<T> = {
   headers: Headers
 }
 
+// In dev, Vite proxies /api to localhost:8080 (see vite.config.ts). In a production
+// build there's no proxy, so VITE_API_BASE_URL points straight at the deployed API.
+const API_BASE = import.meta.env.VITE_API_BASE_URL ?? ''
+
 async function call<T>(method: string, path: string, body?: unknown, headers: Record<string, string> = {}): Promise<Response<T>> {
-  const res = await fetch(path, {
+  const res = await fetch(`${API_BASE}${path}`, {
     method,
     headers: body === undefined ? headers : { 'Content-Type': 'application/json', ...headers },
     body: body === undefined ? undefined : JSON.stringify(body),
