@@ -1,6 +1,7 @@
 package com.seatrush.web;
 
 import java.util.Map;
+import java.util.concurrent.CancellationException;
 
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -50,6 +51,14 @@ class ApiExceptionHandler {
     ResponseEntity<Map<String, String>> redisDown(RedisConnectionFailureException e) {
         log.warn("Redis unavailable: {}", e.getMostSpecificCause().getMessage());
         return busy("REDIS_UNAVAILABLE");
+    }
+
+    /** The request was cancelled mid-flight, usually the client giving up while the
+     *  server's thread pool was too saturated to get to it in time. */
+    @ExceptionHandler(CancellationException.class)
+    ResponseEntity<Map<String, String>> cancelled(CancellationException e) {
+        log.warn("Request cancelled, likely under overload");
+        return busy("REQUEST_CANCELLED");
     }
 
     private static ResponseEntity<Map<String, String>> busy(String code) {

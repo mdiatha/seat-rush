@@ -3,7 +3,7 @@
 A ticketing backend for flash sales: thousands of buyers try to grab a few hundred
 seats at the same moment, and no seat may ever be sold twice.
 
-Built to learn and measure the hard parts of backend engineering: concurrency control,
+Built to learn and measure the scalability parts of backend engineering: concurrency control,
 idempotent payments, queues, caching, admission control and load testing.
 
 ## Status
@@ -262,19 +262,35 @@ someone beat them to it), pays, and leaves the line. Scale it up with `-e RATE=2
 To run both sales and get the table below filled in automatically (also checks Postgres
 for double-bookings): `bash load/run-experiment.sh`. Results are saved in `load/results/`.
 
-**Results** (from `load/run-experiment.sh`, 50 buyers/s for 20s, 300 seats)
+**Results** (from `load/run-experiment.sh`)
 
-| Run | Buyers | Seats | p99 hold latency | p99 checkout latency | 503s | Max threads waiting for a DB connection | Double-bookings |
-|---|---|---|---|---|---|---|---|
-| Waiting room ON | 267 purchases | 300 | 20 ms | 2029 ms | 0 | 0 | 0 |
-| Waiting room OFF | 273 purchases | 300 | 20 ms | 2009 ms | 0 | 0 | 0 |
+At the default load (50 buyers/s for 20s, 300 seats), 300 seats isn't enough contention to
+stress the database pool — both runs stay fast and no connections back up:
 
-No double-bookings in either run, and hold latency stays low (p99 ~20ms) with or without the
-waiting room at this load, since 300 seats against 50 buyers/s isn't enough contention to
-stress the database pool. The waiting room run recorded 1 unexpected HTTP response out of
-21,471 requests (likely a transient response during admission ramp-up on a freshly started
-app); rerun with a higher `RATE` or more `SEATS`-to-buyer pressure to see the waiting room's
-benefit show up in `pending` connections and 503s.
+| Run | Purchases | p99 hold | p99 checkout | 503s | Max threads waiting for a DB connection | Double-bookings |
+|---|---|---|---|---|---|---|
+| Waiting room ON | 267 | 20 ms | 2029 ms | 0 | 0 | 0 |
+| Waiting room OFF | 273 | 20 ms | 2009 ms | 0 | 0 | 0 |
+
+Pushed harder (`RATE=800 DURATION=30s SEATS=200`, i.e. 800 buyers/s against 200 seats and a
+20-connection pool), the waiting room's protection shows up clearly:
+
+| Run | Purchases | p99 hold | p99 checkout | 503s | Max threads waiting for a DB connection | Double-bookings |
+|---|---|---|---|---|---|---|
+| Waiting room ON | 183 | 1524 ms | 2438 ms | 0 | 0 | 0 |
+| Waiting room OFF | 167 | 767 ms | 2418 ms | 7 | 7 | 0 |
+
+With the waiting room off, buyers hit Postgres directly and the connection pool backs up
+(7 threads waiting, 7 requests 503'd). With it on, admission control keeps concurrent load
+under the pool's capacity — zero threads ever wait for a connection — at the cost of buyers
+spending up to ~59s p99 queueing before they're even let in. Zero double-bookings across
+every run at every load tested.
+
+**Bug found and fixed while running this experiment:** at 800 buyers/s (2,000+ concurrent
+k6 VUs), some in-flight requests were cancelled before the server could finish handling
+them, surfacing as `java.util.concurrent.CancellationException` → an unhandled 500 instead
+of the app's intended 503 "overloaded" response. Added a handler for it in
+`ApiExceptionHandler` so cancellation under extreme load reports as back-pressure, not a bug.
 
 `hold-rush.js` (milestone 1) still compares the three locking strategies on their own.
 
