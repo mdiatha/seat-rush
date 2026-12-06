@@ -14,7 +14,7 @@ spring:
   data:
     redis:
       host: ${REDIS_HOST:localhost}
-      port: ${REDIS_PORT:6379}
+      port: ${REDIS_PORT:6380}
       # Fail fast: a slow Redis must not hold request threads hostage.
       timeout: 500ms
       connect-timeout: 1s

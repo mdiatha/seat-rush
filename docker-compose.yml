@@ -4,7 +4,7 @@
 #   docker compose up -d
 #
 # Postgres    localhost:5433  (seatrush / seatrush)
-# Redis       localhost:6379  (used from milestone 4: cache + waiting room)
+# Redis       localhost:6380  (used from milestone 4: cache + waiting room)
 # RabbitMQ    localhost:5672, admin UI http://localhost:15672 (guest / guest) (milestone 3)
 # Prometheus  http://localhost:9090
 # Grafana     http://localhost:3000 (admin / admin), "Seat Rush" dashboard preloaded
@@ -32,7 +32,7 @@ services:
   redis:
     image: redis:7
     ports:
-      - "6379:6379"
+      - "6380:6379"
 
   rabbitmq:
     image: rabbitmq:3.13-management
