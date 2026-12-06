@@ -1,0 +1,75 @@
+# Local infrastructure. The Spring Boot app runs on your machine (mvn spring-boot:run),
+# everything it talks to runs here.
+#
+#   docker compose up -d
+#
+# Postgres    localhost:5432  (seatrush / seatrush)
+# Redis       localhost:6379  (used from milestone 4: cache + waiting room)
+# RabbitMQ    localhost:5672, admin UI http://localhost:15672 (guest / guest) (milestone 3)
+# Prometheus  http://localhost:9090
+# Grafana     http://localhost:3000 (admin / admin), "Seat Rush" dashboard preloaded
+# Jaeger      http://localhost:16686 (traces; the app sends them to localhost:4318)
+
+services:
+  postgres:
+    image: postgres:16
+    environment:
+      POSTGRES_DB: seatrush
+      POSTGRES_USER: seatrush
+      POSTGRES_PASSWORD: seatrush
+    # More connections than the default 100, so load tests hit your pool limits, not Postgres's.
+    command: ["postgres", "-c", "max_connections=300"]
+    ports:
+      - "5432:5432"
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U seatrush -d seatrush"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  redis:
+    image: redis:7
+    ports:
+      - "6379:6379"
+
+  rabbitmq:
+    image: rabbitmq:3.13-management
+    ports:
+      - "5672:5672"
+      - "15672:15672"
+
+  prometheus:
+    image: prom/prometheus:latest
+    volumes:
+      - ./observability/prometheus.yml:/etc/prometheus/prometheus.yml:ro
+    ports:
+      - "9090:9090"
+    extra_hosts:
+      # Lets Prometheus (in Docker) scrape the app running on your Mac.
+      - "host.docker.internal:host-gateway"
+
+  grafana:
+    image: grafana/grafana:latest
+    environment:
+      GF_SECURITY_ADMIN_USER: admin
+      GF_SECURITY_ADMIN_PASSWORD: admin
+    volumes:
+      - ./observability/grafana/datasources:/etc/grafana/provisioning/datasources:ro
+      - ./observability/grafana/dashboards:/etc/grafana/provisioning/dashboards:ro
+    ports:
+      - "3000:3000"
+    depends_on:
+      - prometheus
+
+  jaeger:
+    image: jaegertracing/all-in-one:latest
+    environment:
+      COLLECTOR_OTLP_ENABLED: "true"
+    ports:
+      - "16686:16686"   # UI
+      - "4318:4318"     # OTLP over HTTP (the app sends traces here)
+
+volumes:
+  postgres_data:

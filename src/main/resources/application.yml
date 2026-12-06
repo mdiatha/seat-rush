@@ -1,0 +1,137 @@
+spring:
+  application:
+    name: seat-rush
+  datasource:
+    url: ${DATABASE_URL:jdbc:postgresql://localhost:5432/seatrush}
+    username: ${DATABASE_USER:seatrush}
+    password: ${DATABASE_PASSWORD:seatrush}
+    hikari:
+      # The pool size is one of the knobs you'll tune in the load tests.
+      maximum-pool-size: ${DB_POOL_SIZE:20}
+      connection-timeout: 5000
+  flyway:
+    enabled: true
+  data:
+    redis:
+      host: ${REDIS_HOST:localhost}
+      port: ${REDIS_PORT:6379}
+      # Fail fast: a slow Redis must not hold request threads hostage.
+      timeout: 500ms
+      connect-timeout: 1s
+  rabbitmq:
+    host: ${RABBITMQ_HOST:localhost}
+    port: ${RABBITMQ_PORT:5672}
+    username: ${RABBITMQ_USER:guest}
+    password: ${RABBITMQ_PASSWORD:guest}
+    # Publisher confirms: the broker tells us when it has safely stored each message.
+    # The outbox relay only marks an event published after that confirmation.
+    publisher-confirm-type: simple
+    # Carry the trace id inside each message, so a trace continues from the API into the workers.
+    template:
+      observation-enabled: true
+    listener:
+      simple:
+        observation-enabled: true
+        # Ack after the listener method returns; on exception the message is retried.
+        acknowledge-mode: auto
+        prefetch: 10
+        # Don't put failed messages back on the queue forever: after the retries below,
+        # reject them so RabbitMQ routes them to the dead-letter queue.
+        default-requeue-rejected: false
+        retry:
+          enabled: true
+          max-attempts: 3
+          initial-interval: 500ms
+          multiplier: 2.0
+          max-interval: 5s
+  task:
+    scheduling:
+      pool:
+        # The sweeper, outbox relay, reconciler and mock webhooks share this pool.
+        # With the default of 1 thread, a slow reconcile would delay everything else.
+        size: 4
+
+server:
+  port: ${PORT:8080}
+
+seatrush:
+  hold:
+    # How long a seat stays reserved for a buyer before it's released.
+    ttl: PT10M
+    # How many times the optimistic strategy re-reads and retries after losing a race.
+    optimistic-max-retries: 3
+    # How often expired holds are swept back to AVAILABLE.
+    sweep-interval: PT5S
+
+  payments:
+    # Where the payment provider lives. Empty = the built-in mock provider on this server.
+    provider-base-url:
+    # Give up waiting for the provider after this. The charge MAY still have happened:
+    # the order stays PENDING_PAYMENT until a webhook or reconciliation settles it.
+    read-timeout: PT2S
+    # Once checkout starts, the buyer's hold is extended to cover this payment window.
+    payment-window: PT15M
+    # Pending orders older than this are checked against the provider.
+    reconcile-after: PT30S
+    reconcile-interval: PT10S
+
+  outbox:
+    relay-interval: PT1S
+    batch-size: 100
+    # rabbit = publish to RabbitMQ (default); log = only log events (no broker needed)
+    publisher: rabbit
+
+  workers:
+    # Simulated email-provider flakiness (0.0 - 1.0): failures are retried, then dead-lettered.
+    email-failure-rate: 0.05
+
+  # Per-client token bucket on holds, checkout and joining a waiting room.
+  # Clients are identified by the X-Client-Id header (falls back to IP address).
+  rate-limit:
+    enabled: true
+    capacity: 20             # burst size
+    refill-per-second: 5     # sustained requests per second
+
+  waiting-room:
+    # How often the next batch of buyers is admitted (per-event batch size and cap are
+    # set with PUT /api/events/{id}/waiting-room).
+    admit-interval: PT1S
+    ticket-ttl: PT2H
+
+  cache:
+    # How stale "seats left" may be. The cache never decides who gets a seat.
+    event-summary-ttl: PT2S
+
+  # Failure injection for the built-in mock payment provider (0.0 - 1.0).
+  mock-provider:
+    decline-rate: 0.10
+    # Charge succeeds, but the response is delayed past our read timeout.
+    timeout-rate: 0.05
+    duplicate-webhook-rate: 0.20
+    webhook-delay: PT0.5S
+    slow-response: PT3S
+    # Empty = this server's own /api/webhooks/payments.
+    webhook-url:
+
+management:
+  tracing:
+    # Trace every request locally. In production you'd sample, e.g. 0.05.
+    sampling:
+      probability: 1.0
+  otlp:
+    tracing:
+      # Jaeger from docker-compose; traces at http://localhost:16686
+      endpoint: ${OTLP_TRACING_ENDPOINT:http://localhost:4318/v1/traces}
+  endpoints:
+    web:
+      exposure:
+        include: health,info,metrics,prometheus
+  metrics:
+    distribution:
+      # Emit histogram buckets so Prometheus/Grafana can compute p50/p95/p99.
+      percentiles-histogram:
+        seatrush.hold: true
+        http.server.requests: true
+  observations:
+    key-values:
+      application: seat-rush

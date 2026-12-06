@@ -1,0 +1,21 @@
+target/
+*.class
+*.log
+
+# IDE
+.idea/
+*.iml
+.vscode/
+
+# macOS
+.DS_Store
+
+# Local env
+.env
+
+# Test and load-test output
+build-log.txt
+load/results/*.json
+
+# Files VS Code's Java upgrade assistant generates
+.github/modernize/

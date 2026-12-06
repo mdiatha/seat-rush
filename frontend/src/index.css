@@ -1,0 +1,79 @@
+:root {
+  --bg: #0f1115;
+  --panel: #171a21;
+  --border: #262b36;
+  --text: #e6e8ee;
+  --muted: #8b93a7;
+  --accent: #5b8cff;
+  --available: #2f9e6e;
+  --held: #d9a23a;
+  --sold: #4a505e;
+  --mine: #5b8cff;
+  --error: #ff7b72;
+  font-family: Inter, system-ui, -apple-system, Segoe UI, sans-serif;
+  color: var(--text);
+  background: var(--bg);
+}
+
+* { box-sizing: border-box; }
+body { margin: 0; }
+
+.app { max-width: 1280px; margin: 0 auto; padding: 24px; }
+header h1 { margin: 0; font-size: 28px; letter-spacing: -0.02em; }
+header p { margin: 4px 0 20px; color: var(--muted); }
+
+main { display: grid; grid-template-columns: minmax(320px, 1fr) 2fr; gap: 16px; align-items: start; }
+@media (max-width: 900px) { main { grid-template-columns: 1fr; } }
+.column { display: flex; flex-direction: column; gap: 16px; min-width: 0; }
+
+.panel { background: var(--panel); border: 1px solid var(--border); border-radius: 10px; padding: 16px; }
+.panel h2 { margin: 0 0 12px; font-size: 16px; }
+.panel h3 { margin: 16px 0 8px; font-size: 14px; color: var(--muted); font-weight: 500; }
+
+.field-row { display: flex; flex-wrap: wrap; gap: 8px; align-items: flex-end; margin-bottom: 8px; }
+label { display: flex; flex-direction: column; gap: 4px; font-size: 12px; color: var(--muted); }
+input { background: var(--bg); border: 1px solid var(--border); color: var(--text); border-radius: 6px; padding: 7px 9px; width: 120px; font-size: 14px; }
+
+button { background: var(--accent); color: white; border: 0; border-radius: 6px; padding: 8px 14px; font-size: 14px; cursor: pointer; }
+button:disabled { opacity: 0.4; cursor: not-allowed; }
+button.secondary { background: transparent; border: 1px solid var(--border); color: var(--text); }
+button.link { background: none; padding: 0; color: var(--accent); text-decoration: underline; font-size: inherit; }
+
+.hint { color: var(--muted); font-size: 13px; }
+.error { color: var(--error); font-size: 13px; }
+code { background: var(--bg); padding: 1px 5px; border-radius: 4px; }
+
+.callout { background: var(--bg); border: 1px solid var(--border); border-radius: 8px; padding: 12px; margin-bottom: 8px; }
+.callout.success { border-color: var(--available); }
+.callout.failure { border-color: var(--error); }
+.callout .big { font-size: 40px; font-weight: 700; }
+
+.stats { display: flex; flex-wrap: wrap; gap: 12px; align-items: center; margin-bottom: 12px; }
+.stat { font-weight: 600; }
+.stat.available { color: var(--available); }
+.stat.held { color: var(--held); }
+.stat.sold { color: var(--muted); }
+
+.stage { text-align: center; background: var(--bg); border-radius: 6px; padding: 4px; font-size: 11px; letter-spacing: 0.3em; color: var(--muted); margin-bottom: 12px; }
+.seat-map { display: flex; flex-direction: column; gap: 4px; overflow-x: auto; }
+.seat-row { display: flex; gap: 4px; align-items: center; justify-content: center; }
+.row-label { width: 32px; font-size: 11px; color: var(--muted); }
+
+.seat { width: 26px; height: 26px; padding: 0; border-radius: 5px 5px 3px 3px; font-size: 10px; color: white; display: inline-block; }
+.seat.available { background: var(--available); }
+.seat.held { background: var(--held); }
+.seat.sold { background: var(--sold); color: #9aa0ad; }
+.seat.mine { background: var(--mine); }
+.seat.selected { outline: 2px solid white; outline-offset: 1px; }
+
+.legend { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; margin-top: 12px; font-size: 12px; color: var(--muted); }
+.legend .seat { width: 12px; height: 12px; margin-left: 8px; }
+
+.log ul { list-style: none; margin: 0; padding: 0; max-height: 280px; overflow-y: auto; font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 12px; }
+.log li { display: grid; grid-template-columns: 72px 40px 180px 1fr; gap: 8px; padding: 4px 0; border-bottom: 1px solid var(--border); }
+.log .time { color: var(--muted); }
+.log .code { font-weight: 700; }
+.log .code.ok { color: var(--available); }
+.log .code.warn { color: var(--held); }
+.log .code.busy { color: var(--error); }
+.log .detail { color: var(--muted); }

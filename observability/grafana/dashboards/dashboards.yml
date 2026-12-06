@@ -1,0 +1,9 @@
+apiVersion: 1
+
+# Loads every dashboard JSON in this folder when Grafana starts.
+providers:
+  - name: seat-rush
+    folder: Seat Rush
+    type: file
+    options:
+      path: /etc/grafana/provisioning/dashboards
