@@ -20,6 +20,8 @@ spring:
       timeout: 500ms
       connect-timeout: 1s
   rabbitmq:
+    # A full amqp:// URL (e.g. Railway's RABBITMQ_URL) overrides host/port/username/password.
+    addresses: ${RABBITMQ_URL:}
     host: ${RABBITMQ_HOST:localhost}
     port: ${RABBITMQ_PORT:5672}
     username: ${RABBITMQ_USER:guest}
